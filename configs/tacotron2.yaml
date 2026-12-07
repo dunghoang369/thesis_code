@@ -1,0 +1,44 @@
+# Tacotron 2 (Mục 2.7, 3.3, 4.4) — sinh mel tuần tự, kết hợp HiFi-GAN làm vocoder.
+_base_: base.yaml
+
+exp_dir: exp/tacotron2
+
+text:
+  add_blank: false
+
+model:
+  name: tacotron2
+  symbols_embedding_dim: 512    # Mục 4.4: embedding văn bản 512 chiều
+  encoder_kernel_size: 5
+  encoder_n_convolutions: 3
+  encoder_embedding_dim: 512
+  encoder_rnn: gru              # Mục 4.4: Text Encoder gồm các lớp convolution và GRU (hai chiều)
+  attention_rnn_dim: 1024
+  decoder_rnn_dim: 1024         # Mục 4.4: decoder LSTM kích thước ẩn 1024
+  prenet_dim: 256
+  attention_dim: 128
+  attention_location_n_filters: 32
+  attention_location_kernel_size: 31   # location-sensitive attention
+  postnet_embedding_dim: 512
+  postnet_kernel_size: 5
+  postnet_n_convolutions: 5
+  p_attention_dropout: 0.1
+  p_decoder_dropout: 0.1
+  gate_threshold: 0.5
+  max_decoder_steps: 1000
+
+train:
+  epochs: 500
+  max_steps: null
+  batch_size: 32
+  learning_rate: 1.0e-3         # Mục 4.4: Adam, lr khởi điểm 1e-3
+  betas: [0.9, 0.999]
+  eps: 1.0e-6
+  weight_decay: 1.0e-6
+  lr_decay: 0.995               # Mục 4.4: exponential decay, hệ số nhân mỗi epoch
+  min_lr: 1.0e-5
+  grad_clip: 1.0
+  num_workers: 2
+  log_interval: 50
+  sample_interval: 2000
+  save_interval: 5000

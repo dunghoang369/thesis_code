@@ -1,0 +1,8 @@
+# VITS không cảm xúc (Mục 3.5) — dùng cho thí nghiệm Mục 4.6 và 4.7.
+_base_: vits_emotion.yaml
+
+exp_dir: exp/vits
+
+model:
+  emotion:
+    enabled: false

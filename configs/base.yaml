@@ -1,0 +1,41 @@
+# Cấu hình chung cho mọi mô hình (Chương 4 của luận văn).
+
+seed: 1234
+device: auto            # auto | mps | cuda | cpu
+
+data:
+  raw_dir: data/raw                 # đầu vào: wavs/*.wav + metadata.csv (xem README)
+  processed_dir: data/processed     # đầu ra của scripts/prepare_data.py
+  metadata: metadata.csv            # dòng: <file_id>|<văn bản>|<nhãn cảm xúc>
+  test_size: 100                    # Mục 4.1: chọn ngẫu nhiên 100 đoạn làm test set
+  # Mục 4.1 & 4.8: năm nhãn cảm xúc của Emotional Speech Dataset
+  emotions: [neutral, happy, sad, angry, surprise]
+  min_duration: 0.5                 # lọc đoạn quá ngắn/dài (giây)
+  max_duration: 15.0
+
+audio:
+  sample_rate: 22050    # Mục 4.3: chuẩn hóa về 22050 Hz
+  n_fft: 1024           # Mục 4.4: FFT = 1024
+  win_length: 1024      # Mục 4.4: cửa sổ = 1024 (Hann, Mục 3.3)
+  hop_length: 256       # Mục 4.4: bước nhảy = 256
+  n_mels: 80            # Mục 4.4: 80 dải mel
+  fmin: 0.0             # dải tần mel dùng chung cho mọi mô hình và HiFi-GAN
+  fmax: 8000.0
+  log_clip: 1.0e-5      # ngưỡng dưới trước khi lấy log (như HiFi-GAN/VITS)
+  trim_top_db: 40       # Mục 4.3: ngưỡng cắt khoảng lặng (dB)
+
+emotion:
+  # Mục 3.7: Wav2Vec2-Large-Robust tinh chỉnh trên MSP-Podcast (v1.7), chia sẻ trên HuggingFace
+  pretrained: audeering/wav2vec2-large-robust-12-ft-emotion-msp-dim
+  sample_rate: 16000
+  dim: 1024             # Mục 3.7: vector embedding âm thanh 1024 chiều
+  pooling: mean         # trung bình theo thời gian của hidden state lớp cuối -> 1 vector/câu
+  # Mục 4.2: bộ dữ liệu cảm xúc tự xây (YouTube, phim, TikTok; nhiều người nói).
+  # CHỈ dùng để bổ sung embedding khi tính centroid cảm xúc dùng lúc suy luận;
+  # KHÔNG dùng để huấn luyện TTS và KHÔNG vào tập kiểm tra.
+  # Mỗi thư mục có dạng giống data.raw_dir: wavs/<id>.wav + metadata.csv (<id>|<văn bản>|<nhãn>).
+  extra_dirs: []
+  extra_labels: [neutral, angry]   # chỉ các nhãn này của bộ bổ sung được gộp vào centroid
+
+text:
+  add_blank: true       # VITS/Glow-TTS chèn blank token giữa các phoneme (theo bài báo gốc)

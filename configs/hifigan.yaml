@@ -1,0 +1,32 @@
+# HiFi-GAN vocoder (Mục 2.9, 3.3, 3.4, 4.4) — dùng chung cho Tacotron 2 và Glow-TTS.
+_base_: base.yaml
+
+exp_dir: exp/hifigan
+
+model:
+  name: hifigan
+  # Cấu hình V1 của HiFi-GAN
+  resblock: "1"
+  resblock_kernel_sizes: [3, 7, 11]
+  resblock_dilation_sizes: [[1, 3, 5], [1, 3, 5], [1, 3, 5]]
+  upsample_rates: [8, 8, 2, 2]
+  upsample_initial_channel: 512
+  upsample_kernel_sizes: [16, 16, 4, 4]
+  mpd_periods: [2, 3, 5, 7, 11]   # Multi-Period Discriminators
+  msd_scales: 3                   # Multi-Scale Discriminators
+
+train:
+  epochs: 3100
+  max_steps: null
+  batch_size: 16
+  learning_rate: 2.0e-4           # Mục 4.4
+  betas: [0.8, 0.99]              # Mục 4.4
+  weight_decay: 0.01              # Mục 4.4: λ = 0.01
+  lr_decay: 0.999                 # theo HiFi-GAN gốc
+  segment_size: 8192
+  c_mel: 45                       # λ_mel trong (2.27): trọng số Mel-Spectrogram Loss (HiFi-GAN gốc)
+  c_fm: 1                         # λ trong (2.27): feature_loss() đã nhân 2 sẵn => λ = 2 như HiFi-GAN gốc
+  num_workers: 2
+  log_interval: 50
+  sample_interval: 2000
+  save_interval: 5000

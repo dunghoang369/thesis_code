@@ -1,0 +1,51 @@
+# VITS tích hợp embedding cảm xúc (Mục 3.7, Hình 3.7-3.8) — mô hình đề xuất của luận văn.
+_base_: base.yaml
+
+exp_dir: exp/vits_emotion
+
+model:
+  name: vits
+  posterior_input: mel          # Mục 4.4: đầu vào là mel-spectrogram 80 dải (VITS gốc dùng linear spec)
+  inter_channels: 192
+  hidden_channels: 192          # Mục 3.7: embedding ngữ nghĩa 192 chiều
+  filter_channels: 768
+  n_heads: 2
+  n_layers: 6
+  kernel_size: 3
+  p_dropout: 0.1
+  resblock: "1"
+  resblock_kernel_sizes: [3, 7, 11]
+  resblock_dilation_sizes: [[1, 3, 5], [1, 3, 5], [1, 3, 5]]
+  upsample_rates: [8, 8, 2, 2]  # tích = hop_length 256
+  upsample_initial_channel: 512
+  upsample_kernel_sizes: [16, 16, 4, 4]
+  use_sdp: true                 # Stochastic Duration Predictor
+  use_spectral_norm: false
+  emotion:
+    enabled: true
+    input_dim: 1024             # Wav2Vec2 -> 1024 chiều
+    proj_dim: 192               # Emotion Projection 1024 -> 192
+    fusion_hidden: 384          # số unit ẩn của MLP hợp nhất (= 2d)
+    fusion_layers: 2            # Hình 3.7: MLP Layer 1, MLP Layer 2 (Linear + ReLU) rồi Output Layer
+    dropout: 0.1
+
+train:
+  epochs: 1000
+  max_steps: null               # đặt số nguyên để giới hạn số bước huấn luyện
+  batch_size: 16                # vừa bộ nhớ RTX 3090 (Mục 4.4)
+  learning_rate: 2.0e-4         # Mục 4.4
+  betas: [0.8, 0.99]            # Mục 4.4
+  eps: 1.0e-9
+  weight_decay: 0.01            # mặc định AdamW
+  lr_decay: 0.999875            # Mục 4.4: 0.999^(1/8) mỗi epoch
+  segment_frames: 32            # Mục 4.4: windowed generator training, cửa sổ 32 frame
+  c_mel: 45                     # λ_recon trong (2.40) (VITS gốc)
+  c_kl: 1.0                     # hệ số của L_KL trong (2.40)
+  c_adv: 1.0                    # hệ số của L_adv trong (2.40)
+  c_fm: 1.0
+  c_dur: 1.0
+  grad_clip: null
+  num_workers: 2
+  log_interval: 50
+  sample_interval: 2000
+  save_interval: 5000

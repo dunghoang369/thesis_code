@@ -1,0 +1,38 @@
+# Cấu hình đánh giá: ánh xạ thí nghiệm -> hệ thống -> bảng trong luận văn (Mục 4.5-4.8).
+synth_root: synth                  # synth/<system>/<utt_id>.wav  (do scripts/synthesize.py sinh ra)
+results_dir: results
+asr_model: openai/whisper-large-v3-turbo   # mô hình ASR dùng để tính WER (Mục 4.5)
+n_raters: 10                       # Mục 4.6-4.8: mười người chấm độc lập
+seed: 1234
+
+display_names:
+  ground_truth: Ground Truth
+  tacotron2_hifigan: Tacotron 2 + HiFi-GAN
+  glowtts_hifigan: Glow-TTS + HiFi-GAN
+  vits: VITS
+  vits_emotion: VITS
+  fpt: FPT
+  viettel: Viettel
+  vbee: Vbee
+
+experiments:
+  # Mục 4.6: so sánh các mô hình TTS (không cảm xúc), 100 đoạn ngẫu nhiên từ test set
+  - name: baseline
+    refs: data/processed/test.csv
+    systems: [ground_truth, tacotron2_hifigan, glowtts_hifigan, vits]
+    tables: {mos: "4.1", wer: "4.2", robustness: "4.3", rmse: "4.4"}
+    wilcoxon_ref: vits                  # hệ thống so sánh cặp (Wilcoxon) với các hệ thống còn lại
+  # Mục 4.7: VITS vs. hệ thống thương mại, 100 câu văn bản ngắn tự xây dựng
+  # (audio của FPT/Viettel/Vbee phải tự sinh qua API của họ và đặt vào synth/<tên>/)
+  - name: commercial
+    refs: data/commercial_texts.csv
+    systems: [vits, fpt, viettel, vbee]
+    tables: {mos: "4.5", wer: "4.6", robustness: "4.7"}
+    wilcoxon_ref: vits
+  # Mục 4.8: tích hợp cảm xúc, 100 đoạn (20 đoạn/cảm xúc) từ Emotional Speech Dataset
+  - name: emotion
+    refs: data/processed/test.csv
+    systems: [ground_truth, vits_emotion, fpt, viettel, vbee]
+    tables: {mos: "4.8", rmse: "4.9"}   # rmse: so với bản ghi gốc có cảm xúc
+    wilcoxon_ref: vits_emotion
+    emotion_round: true                 # phiếu có cột cảm xúc mục tiêu + quy ước tối đa 3 điểm

@@ -1,0 +1,40 @@
+# Glow-TTS (Mục 2.8, 3.4, 4.4) — sinh mel, kết hợp HiFi-GAN làm vocoder.
+_base_: base.yaml
+
+exp_dir: exp/glowtts
+
+model:
+  name: glowtts
+  hidden_channels: 192
+  filter_channels: 768
+  filter_channels_dp: 256
+  n_heads: 2
+  n_layers_enc: 6               # Mục 4.4: Text Encoder Transformer 6 tầng self-attention
+  kernel_size: 3
+  p_dropout: 0.1
+  mean_only: true
+  # Flow-based decoder (theo Glow-TTS gốc)
+  hidden_channels_dec: 192
+  kernel_size_dec: 5
+  dilation_rate: 1
+  n_blocks_dec: 12
+  n_block_layers: 4
+  p_dropout_dec: 0.05
+  n_split: 4
+  n_sqz: 2
+  sigmoid_scale: false
+  noise_scale: 0.667            # nhiệt độ khi suy luận
+
+train:
+  epochs: 1000
+  max_steps: null
+  batch_size: 32
+  learning_rate: 1.0            # Noam schedule (Mục 4.4): lr = scale * d^-0.5 * min(step^-0.5, step*warmup^-1.5)
+  warmup_steps: 4000
+  betas: [0.9, 0.98]
+  eps: 1.0e-9
+  grad_clip: 5.0
+  num_workers: 2
+  log_interval: 50
+  sample_interval: 2000
+  save_interval: 5000

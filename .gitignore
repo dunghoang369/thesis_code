@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+data_demo/
+exp/
+exp_demo/
+synth/
+synth_demo/
+results/
+results_demo/
+.DS_Store
+
+# File kết quả/bảng tính cá nhân, không đưa lên repo
+*.xlsx
+tts_rmse_per_sentence_scores.csv

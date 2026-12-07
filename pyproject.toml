@@ -1,0 +1,27 @@
+[project]
+name = "thesis-tts"
+version = "0.1.0"
+description = "Tổng hợp giọng nói tiếng Việt có cảm xúc: VITS + embedding Wav2Vec2, so sánh Tacotron 2/Glow-TTS + HiFi-GAN"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "torch==2.8.0",
+    "torchaudio==2.8.0",
+    "transformers>=4.44,<5",
+    "numpy",
+    "scipy",
+    "soundfile",
+    "librosa",
+    "numba",
+    "jiwer",
+    "pyyaml",
+    "tqdm",
+    "pandas",
+    "tabulate",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["thesis_tts*"]

@@ -1,0 +1,24 @@
+# Cấu hình đánh giá cho chạy thử (cùng cấu trúc với configs/eval.yaml).
+_base_: ../eval.yaml
+
+synth_root: synth_demo
+results_dir: results_demo
+n_raters: 3
+
+experiments:
+  - name: baseline
+    refs: data_demo/processed/test.csv
+    systems: [ground_truth, tacotron2_hifigan, glowtts_hifigan, vits]
+    tables: {mos: "4.1", wer: "4.2", robustness: "4.3", rmse: "4.4"}
+    wilcoxon_ref: vits
+  - name: commercial
+    refs: data_demo/commercial_texts.csv
+    systems: [vits, fpt, viettel, vbee]
+    tables: {mos: "4.5", wer: "4.6", robustness: "4.7"}
+    wilcoxon_ref: vits
+  - name: emotion
+    refs: data_demo/processed/test.csv
+    systems: [ground_truth, vits_emotion, fpt, viettel, vbee]
+    tables: {mos: "4.8", rmse: "4.9"}
+    wilcoxon_ref: vits_emotion
+    emotion_round: true
