@@ -14,3 +14,5 @@ results_demo/
 # File kết quả/bảng tính cá nhân, không đưa lên repo
 *.xlsx
 tts_rmse_per_sentence_scores.csv
+mos_individual_ratings_3_rounds-v3.csv
+tts_emotion_rmse_per_sentence.csv

@@ -139,6 +139,48 @@ Checkpoint lưu ở `exp/<mô hình>/ckpt_XXXXXXXX.pt`, log ở `exp/<mô hình>
 .venv/bin/python scripts/synthesize.py --system demo --acoustic_ckpt exp/vits_emotion --text "Tôi rất vui!" --emotion happy
 ```
 
+### Chạy VITS Emotion bằng trọng số pretrained trên HuggingFace
+
+Nếu không huấn luyện lại từ đầu trong `thesis-code`, có thể dùng trực tiếp bộ trọng số pretrained đã public tại HuggingFace repo **`dunghoang300699/VITS-emotion`** (gồm `model_last_6000h.pt`, `vocab_6000h.txt`, `model_last.pt`, `vocab.txt`, `config.yaml`, và `emotions/` cho 5 nhãn `neutral`, `happy`, `sad`, `angry`, `surprise`) thông qua repo suy luận `../vietnamese-vits-tts`:
+
+```bash
+# 1. Cài đặt môi trường suy luận (chỉ cần làm 1 lần)
+cd ../vietnamese-vits-tts
+uv venv --python 3.11 .venv
+uv pip install --python .venv/bin/python -e .
+
+# 2. Sinh audio bằng CLI từ trọng số trên HuggingFace (mặc định variant 6000h)
+.venv/bin/vits-infer \
+  --repo_id dunghoang300699/VITS-emotion \
+  --variant 6000h \
+  --text "Tôi rất vui hôm nay!" \
+  --emotion happy \
+  --out outputs/demo_happy.wav
+
+# 3. Hoặc mở giao diện web demo (tự nạp từ dunghoang300699/VITS-emotion)
+.venv/bin/python app.py
+```
+
+Hoặc gọi trực tiếp từ Python (hỗ trợ cả tham số VITS như `emotion`, `length_scale`, `noise_scale` và tham số lấy mẫu `nfe_step`, `cfg_strength`, `sway_sampling_coef`):
+
+```python
+from vits_tts import VITS
+
+vits = VITS.from_pretrained("dunghoang300699/VITS-emotion")
+wav, sr, info = vits.synthesize_with_info(
+    "Tôi rất vui hôm nay!",
+    emotion="happy",
+    length_scale=1.0,
+)
+vits.export_wav(wav, "outputs/demo_happy.wav")
+```
+
+Nếu muốn xuất file về đúng tần số lấy mẫu `22050` Hz của pipeline `thesis-code` để đặt vào `synth/vits_emotion/<id>.wav` và chạy `scripts/evaluate.py`, truyền thêm `output_sample_rate=22050`:
+
+```python
+vits = VITS.from_pretrained("dunghoang300699/VITS-emotion", output_sample_rate=22050)
+```
+
 Audio của FPT, Viettel, Vbee (Mục 4.7-4.8) phải tự sinh qua API của các hãng, rồi đặt vào
 `synth/fpt/<id>.wav`, `synth/viettel/<id>.wav`, `synth/vbee/<id>.wav` (cùng `id` với file văn bản).
 Hệ thống nào chưa có audio sẽ được bỏ qua và hiện `-` trong bảng.
