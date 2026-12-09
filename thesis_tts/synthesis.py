@@ -19,10 +19,46 @@ def _load(ckpt_path: str):
 
 
 class Synthesizer:
-    """Một hệ thống TTS. acoustic_ckpt: VITS/Glow-TTS/Tacotron 2; vocoder_ckpt: HiFi-GAN (cho 2 giai đoạn)."""
+    """Một hệ thống TTS. acoustic_ckpt: VITS/Glow-TTS/Tacotron 2; vocoder_ckpt: HiFi-GAN; hf_repo: trọng số trên HuggingFace."""
 
-    def __init__(self, acoustic_ckpt: str, vocoder_ckpt: str | None = None, device: str = "auto"):
+    def __init__(
+        self,
+        acoustic_ckpt: str | None = None,
+        vocoder_ckpt: str | None = None,
+        device: str = "auto",
+        *,
+        hf_repo: str | None = None,
+        hf_variant: str = "300k",
+        hf_cache_dir: str | None = None,
+        output_sample_rate: int | None = None,
+    ):
         self.device = get_device(device)
+        if hf_repo or (acoustic_ckpt and acoustic_ckpt.startswith("hf://")):
+            from .pretrained import load_pretrained_from_hf
+
+            repo_id = hf_repo or acoustic_ckpt[len("hf://") :]
+            self.kind = "hf_pretrained"
+            self.use_emotion = True
+            self.vocoder = None
+            self.model = None
+            self.pretrained = load_pretrained_from_hf(
+                repo_id=repo_id,
+                variant=hf_variant,
+                device=self.device,
+                cache_dir=hf_cache_dir,
+                output_sample_rate=output_sample_rate,
+            )
+            self.cfg = _to_cfg(
+                {
+                    "audio": {"sample_rate": self.pretrained.sample_rate},
+                    "data": {"processed_dir": "data/processed"},
+                }
+            )
+            return
+
+        if not acoustic_ckpt:
+            raise ValueError("Cần truyền acoustic_ckpt hoặc hf_repo.")
+        self.pretrained = None
         st, cfg = _load(acoustic_ckpt)
         self.cfg = cfg
         self.kind = cfg.model.name
@@ -63,8 +99,19 @@ class Synthesizer:
         return torch.LongTensor(phonemes_to_ids(phones, add_blank=self.add_blank)).unsqueeze(0)
 
     @torch.no_grad()
-    def __call__(self, text: str = "", phonemes: str | None = None, emotion: np.ndarray | None = None,
-                 noise_scale: float = 0.667, noise_scale_w: float = 0.8, length_scale: float = 1.0) -> np.ndarray:
+    def __call__(self, text: str = "", phonemes: str | None = None, emotion: np.ndarray | str | None = None,
+                 noise_scale: float = 0.667, noise_scale_w: float = 0.8, length_scale: float = 1.0,
+                 **kwargs) -> np.ndarray:
+        if self.kind in ("hf_pretrained", "hf_vits"):
+            emo_label = emotion if isinstance(emotion, str) else None
+            return self.pretrained(
+                text,
+                emotion=emo_label,
+                length_scale=length_scale,
+                noise_scale=noise_scale,
+                noise_scale_w=noise_scale_w,
+                **kwargs,
+            )
         x = self.text_ids(text, phonemes).to(self.device)
         x_len = torch.LongTensor([x.size(1)]).to(self.device)
         if self.kind == "vits":

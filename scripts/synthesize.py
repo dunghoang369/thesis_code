@@ -54,6 +54,10 @@ if __name__ == "__main__":
     ap.add_argument("--system", required=True, help="tên thư mục đầu ra (tên hệ thống trong eval.yaml)")
     ap.add_argument("--acoustic_ckpt", help="file .pt hoặc thư mục exp (lấy checkpoint mới nhất)")
     ap.add_argument("--vocoder_ckpt", help="HiFi-GAN cho Tacotron 2 / Glow-TTS")
+    ap.add_argument("--hf_repo", help="HuggingFace repo chứa trọng số (vd: dunghoang300699/VITS-emotion, dunghoang300699/Glow-TTS, dunghoang300699/Tacotron2)")
+    ap.add_argument("--hf_variant", default="300k", help="biến thể trọng số trên HuggingFace (300k | 100k)")
+    ap.add_argument("--hf_cache_dir", default=None, help="thư mục cache HuggingFace (tuỳ chọn)")
+    ap.add_argument("--sample_rate", type=int, default=None, help="resample đầu ra về sample rate chỉ định (vd: 22050)")
     ap.add_argument("--ground_truth", action="store_true")
     ap.add_argument("--processed_dir", default=None)
     ap.add_argument("--split", default="test")
@@ -66,6 +70,8 @@ if __name__ == "__main__":
     ap.add_argument("--noise_scale", type=float, default=0.667)
     ap.add_argument("--noise_scale_w", type=float, default=0.8)
     ap.add_argument("--length_scale", type=float, default=1.0)
+    ap.add_argument("--speed", type=float, default=None)
+    ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--device", default="auto")
     args = ap.parse_args()
     log = get_logger()
@@ -78,6 +84,40 @@ if __name__ == "__main__":
         for it in items:
             shutil.copy(os.path.join(pdir, "wavs", f"{it['id']}.wav"), os.path.join(out_dir, f"{it['id']}.wav"))
         log.info("Đã sao chép %d file ground truth vào %s", len(items), out_dir)
+        sys.exit(0)
+
+    use_hf = bool(args.hf_repo or (args.acoustic_ckpt and args.acoustic_ckpt.startswith("hf://")))
+    if use_hf:
+        synth = Synthesizer(
+            hf_repo=args.hf_repo or args.acoustic_ckpt[len("hf://") :],
+            hf_variant=args.hf_variant,
+            hf_cache_dir=args.hf_cache_dir,
+            output_sample_rate=args.sample_rate,
+            device=args.device,
+        )
+        pdir = args.processed_dir or synth.cfg.data.processed_dir
+        items = read_items(args, pdir)
+        extra_kwargs = {
+            k: v
+            for k, v in (
+                ("speed", args.speed),
+                ("seed", args.seed),
+            )
+            if v is not None
+        }
+        for it in tqdm(items, desc=args.system):
+            label = args.emotion or it["emotion"]
+            wav = synth(
+                it["text"],
+                phonemes=it.get("phonemes"),
+                emotion=label,
+                noise_scale=args.noise_scale,
+                noise_scale_w=args.noise_scale_w,
+                length_scale=args.length_scale,
+                **extra_kwargs,
+            )
+            save_wav(os.path.join(out_dir, f"{it['id']}.wav"), wav, synth.cfg.audio.sample_rate)
+        log.info("Đã sinh %d file vào %s", len(items), out_dir)
         sys.exit(0)
 
     synth = Synthesizer(_ckpt(args.acoustic_ckpt), _ckpt(args.vocoder_ckpt), device=args.device)

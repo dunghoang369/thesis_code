@@ -38,7 +38,8 @@ thesis-code/
 │   │   ├── monotonic_align.py # Monotonic Alignment Search (numba)
 │   │   └── commons.py
 │   ├── trainers.py          # vòng lặp huấn luyện cho 4 loại mô hình
-│   ├── synthesis.py         # nạp checkpoint & tổng hợp (1 hoặc 2 giai đoạn)
+│   ├── synthesis.py         # nạp checkpoint cục bộ hoặc HuggingFace & tổng hợp
+│   ├── pretrained/          # nạp trọng số pretrained (VITS, Glow-TTS, Tacotron 2) từ HuggingFace Hub
 │   └── metrics/
 │       ├── wer.py           # WER bằng ASR (mặc định Whisper)
 │       ├── rmse.py          # F0 RMSE / Mel RMSE / V/UV error so với giọng gốc (DTW)
@@ -62,7 +63,7 @@ thesis-code/
 Yêu cầu Python 3.11 (đã kiểm thử với torch 2.8.0 trên macOS 15, Apple Silicon/MPS).
 
 ```bash
-cd ~/dunghc/thesis-code
+cd thesis-code
 uv venv --python 3.11 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 ```
@@ -139,46 +140,64 @@ Checkpoint lưu ở `exp/<mô hình>/ckpt_XXXXXXXX.pt`, log ở `exp/<mô hình>
 .venv/bin/python scripts/synthesize.py --system demo --acoustic_ckpt exp/vits_emotion --text "Tôi rất vui!" --emotion happy
 ```
 
-### Chạy VITS Emotion bằng trọng số pretrained trên HuggingFace
+### Chạy bằng trọng số pretrained trên HuggingFace
 
-Nếu không huấn luyện lại từ đầu trong `thesis-code`, có thể dùng trực tiếp bộ trọng số pretrained đã public tại HuggingFace repo **`dunghoang300699/VITS-emotion`** (gồm `model_last_6000h.pt`, `vocab_6000h.txt`, `model_last.pt`, `vocab.txt`, `config.yaml`, và `emotions/` cho 5 nhãn `neutral`, `happy`, `sad`, `angry`, `surprise`) thông qua repo suy luận `../vietnamese-vits-tts`:
+Nếu không huấn luyện lại từ đầu, người dùng chỉ cần cài đặt môi trường của repo này (`uv pip install --python .venv/bin/python -r requirements.txt`) rồi chạy trực tiếp `scripts/synthesize.py` với các repo trọng số công khai trên HuggingFace (mỗi repo đã kèm sẵn 5 mẫu cảm xúc `neutral`, `happy`, `sad`, `angry`, `surprise`):
+
+- **VITS Emotion**: `dunghoang300699/VITS-emotion` (`vits_emotion_300k.pt`, `vits_emotion_100k.pt`)
+- **Glow-TTS + HiFi-GAN**: `dunghoang300699/Glow-TTS`
+- **Tacotron 2 + HiFi-GAN**: `dunghoang300699/Tacotron2`
 
 ```bash
-# 1. Cài đặt môi trường suy luận (chỉ cần làm 1 lần)
-cd ../vietnamese-vits-tts
-uv venv --python 3.11 .venv
-uv pip install --python .venv/bin/python -e .
-
-# 2. Sinh audio bằng CLI từ trọng số trên HuggingFace (mặc định variant 6000h)
-.venv/bin/vits-infer \
-  --repo_id dunghoang300699/VITS-emotion \
-  --variant 6000h \
+# 1. Tổng hợp một câu với VITS Emotion (mặc định variant 300k)
+.venv/bin/python scripts/synthesize.py \
+  --system demo_vits \
+  --hf_repo dunghoang300699/VITS-emotion \
   --text "Tôi rất vui hôm nay!" \
-  --emotion happy \
-  --out outputs/demo_happy.wav
+  --emotion happy
+# -> Kết quả lưu tại: synth/demo_vits/sample.wav
 
-# 3. Hoặc mở giao diện web demo (tự nạp từ dunghoang300699/VITS-emotion)
-.venv/bin/python app.py
+# 2. Tổng hợp với hai mô hình cơ sở Glow-TTS và Tacotron 2
+.venv/bin/python scripts/synthesize.py \
+  --system demo_glowtts \
+  --hf_repo dunghoang300699/Glow-TTS \
+  --text "Hôm nay trời đẹp quá." \
+  --emotion neutral \
+  --sample_rate 22050
+
+.venv/bin/python scripts/synthesize.py \
+  --system demo_tacotron2 \
+  --hf_repo dunghoang300699/Tacotron2 \
+  --text "Hôm nay trời đẹp quá." \
+  --emotion neutral \
+  --sample_rate 22050
+
+# 3. Tổng hợp danh sách câu từ file CSV (<id>|<văn bản>|<cảm xúc>)
+.venv/bin/python scripts/synthesize.py \
+  --system vits_emotion \
+  --hf_repo dunghoang300699/VITS-emotion \
+  --texts data/commercial_texts.csv \
+  --sample_rate 22050
+
+# 4. Dùng biến thể 100k của VITS Emotion hoặc chỉnh tốc độ đọc
+.venv/bin/python scripts/synthesize.py \
+  --system demo_vits_100k \
+  --hf_repo dunghoang300699/VITS-emotion \
+  --hf_variant 100k \
+  --text "Hôm nay trời đẹp quá." \
+  --emotion neutral \
+  --length_scale 1.0
 ```
 
-Hoặc gọi trực tiếp từ Python (hỗ trợ cả tham số VITS như `emotion`, `length_scale`, `noise_scale` và tham số lấy mẫu `nfe_step`, `cfg_strength`, `sway_sampling_coef`):
+Hoặc gọi trực tiếp từ Python qua `Synthesizer` (tự nhận diện mô hình theo `hf_repo`):
 
 ```python
-from vits_tts import VITS
+from thesis_tts.audio import save_wav
+from thesis_tts.synthesis import Synthesizer
 
-vits = VITS.from_pretrained("dunghoang300699/VITS-emotion")
-wav, sr, info = vits.synthesize_with_info(
-    "Tôi rất vui hôm nay!",
-    emotion="happy",
-    length_scale=1.0,
-)
-vits.export_wav(wav, "outputs/demo_happy.wav")
-```
-
-Nếu muốn xuất file về đúng tần số lấy mẫu `22050` Hz của pipeline `thesis-code` để đặt vào `synth/vits_emotion/<id>.wav` và chạy `scripts/evaluate.py`, truyền thêm `output_sample_rate=22050`:
-
-```python
-vits = VITS.from_pretrained("dunghoang300699/VITS-emotion", output_sample_rate=22050)
+synth = Synthesizer(hf_repo="dunghoang300699/VITS-emotion", output_sample_rate=22050)
+wav = synth("Tôi rất vui hôm nay!", emotion="happy", length_scale=1.0)
+save_wav("synth/demo_vits/sample.wav", wav, synth.cfg.audio.sample_rate)
 ```
 
 Audio của FPT, Viettel, Vbee (Mục 4.7-4.8) phải tự sinh qua API của các hãng, rồi đặt vào
